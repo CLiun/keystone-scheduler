@@ -68,9 +68,10 @@ static void vtimer_report(struct vtimer_state *vt)
   uint64_t ticks = vt->n_sm_tick_host + vt->n_sm_tick_encl;
   if (ticks == 0 || (ticks % VTIMER_REPORT_EVERY) != 0)
     return;
-  sbi_printf("[SM-vt] hart%ld sm_ticks=%lu(h=%lu,e=%lu) set(h=%lu,e=%lu) "
+  sbi_printf("[SM-vt] hart%lu sm_ticks=%lu(h=%lu,e=%lu) set(h=%lu,e=%lu) "
              "defer=%lu encl_tick=%lu resume=%lu stop_path_avg=%lu\n",
-             csr_read(mhartid), ticks, vt->n_sm_tick_host, vt->n_sm_tick_encl,
+             (unsigned long)csr_read(mhartid), ticks, vt->n_sm_tick_host,
+             vt->n_sm_tick_encl,
              vt->n_host_set, vt->n_encl_set, vt->n_defer, vt->n_encl_tick,
              vt->n_resume,
              vt->n_stop_path ? vt->stop_path_ticks / vt->n_stop_path : 0);
