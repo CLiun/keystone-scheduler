@@ -1,0 +1,44 @@
+# Keystone hierarchical scheduling (thesis)
+
+Two-level scheduling for real-time enclaves on Keystone/RISC-V: a trusted top level
+arbitrating enclaves against the untrusted OS, a second level over tasks inside an
+enclave. This glossary fixes the measurement vocabulary; the decision map lives at
+CLiun/keystone-scheduler#1.
+
+## Language
+
+**Task set (Γ)**:
+The fixed collection of m synchronous periodic tasks with implicit deadlines that both
+systems under comparison schedule. The invariant of every experiment; only its packing
+into enclaves varies.
+_Avoid_: workload (reserved for host-side load), thread
+
+**Packing**:
+How Γ's tasks are assigned to enclaves: m single-task enclaves in the baseline, one
+multi-task enclave under the hierarchical design.
+
+**Logical tick**:
+The dimensionless time unit of all experiments: `mtime` under QEMU icount, a
+deterministic function of executed instructions. Never µs or ms.
+_Avoid_: cycle, wall-clock time
+
+**World switch**:
+One enclave→host yield (`sbi_stop_enclave`). The unit of scheduling overhead, counted
+per hyperperiod.
+_Avoid_: context switch (ambiguous between levels)
+
+**Resumption**:
+One host→enclave re-entry. Collected only as a consistency check against world switches.
+
+**Miss ratio**:
+Missed jobs / total jobs over the measured hyperperiods. A job late or never started is
+missed; jobs are never aborted.
+_Avoid_: miss rate (RT-TEE's term; same meaning, but be consistent internally)
+
+**Uncooperative host**:
+Untrusted Linux competing for the hart with k plain busy-loop processes, without
+violating protocol. The headline chart's load model.
+
+**Adversarial host**:
+Untrusted Linux deliberately withholding or delaying enclave resumption. A separate
+statement experiment, never on the sweep.
