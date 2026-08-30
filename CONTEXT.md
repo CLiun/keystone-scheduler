@@ -59,3 +59,11 @@ supply. Linux plays this role for the untrusted partition, unmodified and outsid
 **Background**:
 How the host world is scheduled: it runs when no partition has budget and pending work.
 No responsiveness guarantee, by explicit non-goal.
+
+**Virtual timer**:
+The per-world deadline the SM tracks for each hart; the physical `mtimecmp` is always
+the minimum of these and the SM's own next scheduling event.
+
+**Deferred injection**:
+Delivery of a world's expired timer (`mip.STIP`) postponed until that world next runs.
+Worlds lose timer punctuality, never time.
