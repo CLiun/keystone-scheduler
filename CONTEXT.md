@@ -42,3 +42,20 @@ violating protocol. The headline chart's load model.
 **Adversarial host**:
 Untrusted Linux deliberately withholding or delaying enclave resumption. A separate
 statement experiment, never on the sweep.
+
+**Top level**:
+The scheduler in the M-mode SM: schedules partitions (and the host as background).
+_Avoid_: global scheduler, world scheduler (RT-TEE's term)
+
+**Partition**:
+A periodic-resource server (budget Θ, period Π) wrapping one enclave; the unit the top
+level schedules and the contract between levels.
+_Avoid_: slice, slot, reservation
+
+**Second level**:
+The per-enclave scheduler in Eyrie, over that enclave's tasks, against its own (Π,Θ)
+supply. Linux plays this role for the untrusted partition, unmodified and outside the TCB.
+
+**Background**:
+How the host world is scheduled: it runs when no partition has budget and pending work.
+No responsiveness guarantee, by explicit non-goal.
