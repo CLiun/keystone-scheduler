@@ -9,8 +9,11 @@ QEMU_DEBUG      := -gdb tcp::$(QEMU_DBG_PORT) -S
 QEMU_MEM        ?= 2G
 QEMU_SMP        ?= 4
 
+# PROTOTYPE (sm-timer-mux): pin Sstc off as defence in depth; the SM also
+# forces menvcfg.STCE=0 and strips sstc from the DT (ADR-0003).
+QEMU_CPU        ?= rv$(KEYSTONE_BITS),sstc=false
 
-QEMU_FLAGS := -m $(QEMU_MEM) -smp $(QEMU_SMP) -nographic \
+QEMU_FLAGS := -m $(QEMU_MEM) -smp $(QEMU_SMP) -cpu $(QEMU_CPU) -nographic \
                 -machine virt,rom=$(BUILDROOT_BUILDDIR)/images/bootrom.bin \
                 -bios $(BUILDROOT_BUILDDIR)/images/fw_jump.elf \
                 -kernel $(BUILDROOT_BUILDDIR)/images/Image \

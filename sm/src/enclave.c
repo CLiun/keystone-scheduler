@@ -7,6 +7,7 @@
 #include "pmp.h"
 #include "page.h"
 #include "cpu.h"
+#include "vtimer.h"
 #include "platform-hook.h"
 #include <sbi/sbi_string.h>
 #include <sbi/riscv_asm.h>
@@ -87,6 +88,9 @@ static inline void context_switch_to_enclave(struct sbi_trap_regs* regs,
   // Setup any platform specific defenses
   platform_switch_to_enclave(&(enclaves[eid]));
   cpu_enter_enclave_context(eid);
+
+  /* PROTOTYPE (sm-timer-mux): program the enclave world's timer view */
+  vtimer_switch_to_enclave();
 }
 
 static inline void context_switch_to_host(struct sbi_trap_regs *regs,
@@ -114,10 +118,12 @@ static inline void context_switch_to_host(struct sbi_trap_regs *regs,
 
   uintptr_t pending = csr_read(mip);
 
-  if (pending & MIP_MTIP) {
-    csr_clear(mip, MIP_MTIP);
-    csr_set(mip, MIP_STIP);
-  }
+  /* PROTOTYPE (sm-timer-mux): the raw MTIP->STIP conversion is replaced by
+   * virtual-timer accounting: the host gets STIP iff its own deadline is due
+   * (possibly deferred from an enclave episode), and mtimecmp is reprogrammed
+   * for the host world. */
+  vtimer_switch_to_host();
+
   if (pending & MIP_MSIP) {
     csr_clear(mip, MIP_MSIP);
     csr_set(mip, MIP_SSIP);

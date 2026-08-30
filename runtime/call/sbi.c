@@ -29,12 +29,18 @@ sbi_putchar(char character) {
   SBI_CALL_1(SBI_CONSOLE_PUTCHAR, 0, character);
 }
 
+/* PROTOTYPE (sm-timer-mux): use the SBI v0.2 TIME extension instead of the
+ * legacy 0.1 call, matching the SM's mediated timer interface. */
+#define SBI_EXT_TIME_EXTID 0x54494D45
+#define SBI_EXT_TIME_SET_TIMER 0
+
 void
 sbi_set_timer(uint64_t stime_value) {
 #if __riscv_xlen == 32
-  SBI_CALL_2(SBI_SET_TIMER, 0, stime_value, stime_value >> 32);
+  SBI_CALL_2(SBI_EXT_TIME_EXTID, SBI_EXT_TIME_SET_TIMER, stime_value,
+             stime_value >> 32);
 #else
-  SBI_CALL_1(SBI_SET_TIMER, 0, stime_value);
+  SBI_CALL_1(SBI_EXT_TIME_EXTID, SBI_EXT_TIME_SET_TIMER, stime_value);
 #endif
 }
 

@@ -9,6 +9,7 @@
 #include "enclave.h"
 #include "platform-hook.h"
 #include "sm-sbi-opensbi.h"
+#include "vtimer.h"
 #include <sbi/sbi_string.h>
 #include <sbi/riscv_locks.h>
 #include <sbi/riscv_barrier.h>
@@ -166,6 +167,9 @@ void sm_init(bool cold_boot)
     sbi_printf("[SM] platform global init fatal error");
     sbi_hart_hang();
   }
+
+  /* PROTOTYPE (sm-timer-mux): SM takes ownership of the timer on this hart */
+  vtimer_init_hart(cold_boot);
 
   sbi_printf("[SM] Keystone security monitor has been initialized!\n");
 

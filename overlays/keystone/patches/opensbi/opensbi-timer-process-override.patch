@@ -1,0 +1,39 @@
+Add a hook to divert M-timer interrupt processing to an out-of-tree
+handler. Used by the Keystone SM timer-multiplexing prototype
+(prototype/sm-timer-mux, CLiun/keystone-scheduler#11).
+
+--- a/lib/sbi/sbi_timer.c	2026-08-31 01:44:26.051236021 +0900
++++ b/lib/sbi/sbi_timer.c	2026-08-31 01:44:35.340980828 +0900
+@@ -138,8 +138,20 @@
+ 	csr_set(CSR_MIE, MIP_MTIP);
+ }
+ 
++static void (*timer_process_override)(void);
++
++void sbi_timer_set_process_override(void (*fn)(void))
++{
++	timer_process_override = fn;
++}
++
+ void sbi_timer_process(void)
+ {
++	if (timer_process_override) {
++		timer_process_override();
++		return;
++	}
++
+ 	csr_clear(CSR_MIE, MIP_MTIP);
+ 	/*
+ 	 * If sstc extension is available, supervisor can receive the timer
+--- a/include/sbi/sbi_timer.h	2026-08-31 01:44:26.052235994 +0900
++++ b/include/sbi/sbi_timer.h	2026-08-31 01:44:49.082603080 +0900
+@@ -69,6 +69,9 @@
+ /** Process timer event for current HART */
+ void sbi_timer_process(void);
+ 
++/** Divert timer event processing to an out-of-tree handler (e.g. an SM) */
++void sbi_timer_set_process_override(void (*fn)(void));
++
+ /** Get current timer device */
+ const struct sbi_timer_device *sbi_timer_get_device(void);
+ 
