@@ -32,3 +32,35 @@ work, and answers what RT-TEE never explains: how the non-secure side keeps time
 secure timer ownership without banked registers.
 
 Validation, not re-decision, happens in the QEMU multiplexing prototype.
+
+## Validation (2026-08-31, prototype/sm-timer-mux)
+
+The mechanism works on the pinned QEMU build (`QEMU_SMP=1`, both `sstc=false`
+and `sstc=true`): Linux boots over the mediated timer, keeps exact time idle
+and under continuous enclave churn (`sleep 10` → 10s wall / 10s uptime), and
+the full Keystone test suite passes while the SM preempts enclaves on its own
+10ms tick. Deferred injection observed working at scale (~420 host deadlines
+deferred and injected late over a ~60s run with zero drift).
+
+Three mechanism refinements the prototype forced, now part of the decision:
+
+- **Intercepting SBI_EXT_TIME alone intercepts nothing twice over.** OpenSBI
+  1.1's Sstc fast path writes `stimecmp` from M-mode inside
+  `sbi_timer_event_start`, and Eyrie issues legacy 0.1 `SET_TIMER` (ext 0x0).
+  The SM must mask the Sstc hart feature from OpenSBI, wrap the legacy
+  extension as well, and program the mtimer device directly (OpenSBI's
+  `sbi_timer_event_start` also clears `mip.STIP` as a side effect, which would
+  eat deferred injections).
+- **STCE=0 alone kills an Sstc-aware host.** Linux probes Sstc from the DT ISA
+  string, not from `menvcfg`, and would use `stimecmp` straight into an illegal
+  instruction trap. The SM must also sanitize the DT (fdt fixup stripping
+  `_sstc`) before S-mode boots. Forcing = STCE=0 + OpenSBI feature mask + DT
+  sanitization, all three.
+- **One OpenSBI hook suffices.** A ~15-line patch giving `sbi_timer_process` an
+  override lets the SM see host-context M-timer traps; all other logic lives in
+  `sm/src/vtimer.c` (~230 lines). The TCB delta stays legible.
+
+Cost: each SM scheduling event during enclave execution is exactly one
+enclave→host world switch plus one host→enclave resumption — it maps 1:1 onto
+the world-switch-per-hyperperiod overhead metric. The M-mode stop-path length
+was below mtime resolution on wall-clock QEMU; measuring it needs icount.
