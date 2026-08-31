@@ -1,0 +1,25 @@
+#!/bin/sh
+# rtbench unattended entry point (issue #8). Same non-interactive rule as the
+# icount smoke test: under `-icount shift=6,sleep=off` the console cannot be
+# used interactively, so boot runs the shard's slice of the sweep and powers
+# off. Shard selection comes from the kernel command line:
+#     rtb.shard=<i> rtb.nshards=<n>
+[ "$1" = start ] || exit 0
+
+shard=0
+nshards=1
+for w in $(cat /proc/cmdline); do
+    case "$w" in
+        rtb.shard=*)   shard=${w#rtb.shard=} ;;
+        rtb.nshards=*) nshards=${w#rtb.nshards=} ;;
+    esac
+done
+
+modprobe keystone-driver
+
+echo "===RTBENCH BEGIN shard=$shard/$nshards"
+# big-endian DT cell, emitted as hex bytes; the parser converts
+echo "===TIMEBASE $(cat /proc/device-tree/cpus/timebase-frequency 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+sh /root/rtbench/run_all.sh "$shard" "$nshards"
+echo "===RTBENCH END shard=$shard/$nshards"
+poweroff -f
