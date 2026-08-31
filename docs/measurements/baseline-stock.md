@@ -27,16 +27,66 @@ the committed copies live under `docs/measurements/data/baseline/`.
 
 - **Calibration is deterministic.** Each enclave calibrates its spin loop
   against rdtime at startup (min over 256 short segments): `calmin` came out
-  **identical across all enclaves of a run and across runs** (TBD value),
-  confirming logical time is a pure function of executed instructions.
+  **6561 in all 1320 enclaves of the sweep** — logical time really is a pure
+  function of executed instructions.
 - **Clock diagnostics.** In-enclave `rdtime` and `rdcycle` both tick;
   `rdcycle == 100 x rdtime` under icount (cycle counter advances with
   virtual ns). Stamps use `rdtime`, same domain as the host's epoch.
-- **k=0 gives (near-)zero misses** at low U — the pure-overhead check.
+- **k=0 stays at 0–2% misses at U=0.5** (one 8% outlier, explained below) —
+  the pure-overhead check.
 
 ## Results
 
-TBD after sweep: headline numbers, chart references, flagged-run count.
+**330/330 runs clean** (no watchdog, barrier, calibration, or job-count
+flags); 54,450 jobs; sweep wall time 306 s on 6 shards. Figures and raw data:
+`data/baseline/` (`baseline-missratio.*`, `baseline-overhead.*`,
+`summary.csv`, `runs.csv`, `jobs.csv.gz`, gzipped shard logs).
+
+Deadline miss ratio (mean over 10 task sets):
+
+| U | k=0 | k=1 | k=4 (headline) |
+|------|------|------|------|
+| 0.50 | 0.014 | 0.103 | **0.386** |
+| 0.60 | 0.045 | 0.304 | **0.540** |
+| 0.70 | 0.111 | 0.345 | **0.664** |
+| 0.80 | 0.239 | 0.457 | **0.759** |
+| 0.90 | 0.339 | 0.428 | **0.685** |
+| 1.00 | 0.470 | 0.642 | **0.765** |
+
+Reading, in the terms the thesis needs:
+
+- **Contended (k=4): 39–77% of jobs miss across the whole sweep.** Under
+  fair-share scheduling the four enclave processes and four spinners each get
+  ~1/8 of the hart, so any task with u_i above its share is structurally
+  doomed regardless of feasibility — the expected shape, demonstrated rather
+  than asserted.
+- **Even unloaded (k=0), misses rise 1.4% → 47% with U.** CFS gives each of
+  the m runnable processes ~1/m of the hart, not its share u_i; whenever a
+  task's u_i exceeds 1/m during overlap windows it misses even though EDF/RM
+  would trivially schedule Γ (U ≤ 1, m=4). Verified at task granularity:
+  in `u050s04k0` (8% outlier) every miss belongs to the one task with
+  u = 0.261 > 1/4, tightest period; the other three tasks miss nothing.
+  This is the sharpest single fact for the motivation chapter: **the baseline
+  fails Γ even with zero host load**, because no level of the stack schedules
+  by deadline or share.
+- **Variance across task sets is wide** (k=4 min–max band 0.13–1.0). Each U
+  point draws 10 fresh UUniFast sets, so skewed shares dominate the spread;
+  per-set lines are reproducible (icount).
+- **Overhead: 20 → 44 world switches per hyperperiod** as U rises (k=4;
+  k-dependence small), counted at the host boundary from the epoch barrier to
+  enclave exit. This is the stock fixed-tick cost the event-driven design
+  must beat.
+- **Observed effective tick ≈ 25–30k mtime, not the nominal 10k** of
+  `DEFAULT_CLOCK_DELAY`: `mtimecmp` is shared between Eyrie and Linux (both
+  program it through SBI, last write wins) and re-arming happens only after
+  the host chooses to resume the enclave, so the yield cadence is stretched
+  by resume latency and by Linux's own timer programming. The stock tick is
+  not even reliably periodic — one more mechanism fact feeding ADR-0003's
+  case for SM timer ownership.
+
+Not produced here: the *adversarial* host-load statement figure (host
+withholds resumption; trivially ratio 1.0 against stock). ADR-0001 keeps it
+as a separate statement figure at comparison time, not part of the sweep.
 
 ## Harness notes (pitfalls that cost a debugging round)
 
