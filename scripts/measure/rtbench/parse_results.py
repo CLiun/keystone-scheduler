@@ -18,6 +18,7 @@ import gzip
 import json
 import os
 import re
+import statistics
 import sys
 from collections import defaultdict
 
@@ -178,7 +179,9 @@ def main():
                     "cal_spread", "flags"])
         w.writerows(run_rows)
 
-    # summary: mean over task sets per (U, k), clean runs only
+    # summary: aggregates over task sets per (U, k), clean runs only. The
+    # plotted statistic is median + p10-p90 (#14): the min-max band only
+    # widens with more sets, and the mean is dragged around by skewed draws.
     agg = defaultdict(list)
     bad = 0
     for row in run_rows:
@@ -188,12 +191,17 @@ def main():
         agg[(row[1], row[3])].append(row)
     with open(os.path.join(a.outdir, "summary.csv"), "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["U", "k", "nsets", "miss_ratio_mean", "miss_ratio_min",
+        w.writerow(["U", "k", "nsets", "miss_ratio_mean", "miss_ratio_median",
+                    "miss_ratio_p10", "miss_ratio_p90", "miss_ratio_min",
                     "miss_ratio_max", "intr_per_hyper_mean"])
         for (u, k), rows in sorted(agg.items()):
             mr = [r[6] for r in rows]
             iph = [r[9] for r in rows if r[9] is not None]
+            deciles = (statistics.quantiles(mr, n=10) if len(mr) > 1
+                       else [mr[0]] * 9)
             w.writerow([u, k, len(rows), round(sum(mr) / len(mr), 6),
+                        round(statistics.median(mr), 6),
+                        round(deciles[0], 6), round(deciles[8], 6),
                         min(mr), max(mr),
                         round(sum(iph) / len(iph), 2) if iph else None])
 

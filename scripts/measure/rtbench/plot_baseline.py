@@ -5,6 +5,7 @@ Two figures per ADR-0001, both dimensionless:
   * baseline-missratio: deadline miss ratio vs. U at the contended host-load
     level (k=4) — the stock line of the headline chart (isomorphic to RT-TEE
     Fig. 8); k=0 and k=1 in a lighter style for the appendix table's shape.
+    Lines are medians over task sets with a p10–p90 band (#14).
   * baseline-overhead: world-switch count per hyperperiod vs. U.
 
 Needs matplotlib: python3 -m venv .venv && .venv/bin/pip install matplotlib
@@ -46,13 +47,13 @@ def main():
         if k not in rows:
             continue
         us = sorted(rows[k])
-        mean = [float(rows[k][u]["miss_ratio_mean"]) for u in us]
-        ax.plot(us, mean, **styles[k])
+        med = [float(rows[k][u]["miss_ratio_median"]) for u in us]
+        ax.plot(us, med, **styles[k])
         if k == 4:
-            lo = [float(rows[k][u]["miss_ratio_min"]) for u in us]
-            hi = [float(rows[k][u]["miss_ratio_max"]) for u in us]
+            lo = [float(rows[k][u]["miss_ratio_p10"]) for u in us]
+            hi = [float(rows[k][u]["miss_ratio_p90"]) for u in us]
             ax.fill_between(us, lo, hi, color="#c0392b", alpha=0.15,
-                            label="k=4 min–max over task sets")
+                            label="k=4 p10–p90 over task sets")
     ax.set_xlabel("total utilization U")
     ax.set_ylabel("deadline miss ratio")
     ax.set_title("Stock Keystone baseline: untrusted Linux schedules Γ")

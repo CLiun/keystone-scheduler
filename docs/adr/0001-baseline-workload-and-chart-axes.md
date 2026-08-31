@@ -51,15 +51,36 @@ which is exactly the thesis question, and the baseline needs zero Keystone modif
   completion (nothing in stock Keystone could abort them, and the new design gets no
   courtesy the baseline lacks); a late or never-started job counts as 1 miss.
 
-## Provisional (defaults to review once the first baseline plots exist)
+## Confirmed (reviewed against the first baseline plots, issue #14)
 
-Adopted so the harness can be built; explicitly revisited against the first stock-Keystone
-plots (tracked as a follow-up ticket) before any final-comparison run:
+Originally provisional, adopted so the harness could be built; reviewed against the first
+stock-Keystone sweep (issue #8) and confirmed or amended as follows:
 
-- **m = 4** tasks (RM bound U_lub(4) ≈ 0.757 sits mid-sweep, so the RM/EDF separation is
-  visible if it exists).
-- **Periods {20, 30, 40, 60} logical ticks, hyperperiod 120** — deliberately
+- **m = 4** tasks — confirmed. (RM bound U_lub(4) ≈ 0.757 sits mid-sweep, so the RM/EDF
+  separation is visible if it exists. The k=0 sweep validated the mechanism at task
+  granularity: misses trace exactly to tasks with u_i > 1/m under CFS's fair shares.)
+- **Periods {20, 30, 40, 60} logical ticks, hyperperiod 120** — confirmed; deliberately
   *non-harmonic*: harmonic periods push RM's schedulable bound to 1.0 and would erase the
   separation the chart exists to show. Fixed set at every U point; only execution times scale.
-- **Utilization shares via UUniFast; 10 task sets per U point; ≥5 hyperperiods per run,
-  first discarded** as warm-up.
+- **Utilization shares via UUniFast, with common random numbers across U** — amended:
+  each set index draws its share shape and share→period assignment once at U = 1 and
+  rescales per U point. UUniFast is scale-invariant, so the per-point distribution is
+  unchanged, but each set's curve becomes smooth along U instead of resampling noise at
+  every point.
+- **30 task sets per U point** — amended from 10: the 10-set mean was visibly jagged and
+  non-monotonic. Sweep cost is not a constraint (990 runs in minutes under icount sharding).
+- **Aggregation: median over task sets with a p10–p90 band** — amended from mean +
+  min–max: the min–max band only widens with more sets (it touched 0.13 and 1.0 at 10),
+  and the mean is dragged by skewed draws. Means stay in `summary.csv` for the record.
+- **11 hyperperiods per run, first discarded as warm-up** — confirmed (exceeds the
+  provisional "≥5"; 10 measured).
+- **Sweep range 0.5–1.0 stands.** The stock k=4 curve has no knee inside the sweep — it
+  enters already failing (≈0.4 at U = 0.5). That is the motivation fact, not a parameter
+  defect: the headline chart's knees belong to the hierarchical lines. Extending below
+  0.5 would only locate where *stock* starts working and break the RT-TEE Fig. 8
+  isomorphism.
+- **Finding carried forward, not a structural change:** the observed stock cost is
+  20–44 world switches per hyperperiod (effective tick ≈ 25–30k mtime, not the nominal
+  10k), so a naive event-driven scheduler at ~15 job releases per hyperperiod does not
+  beat stock "strictly" by a wide margin. The overhead figure stands; the write-up
+  framing of this margin is tracked on the map under "How overhead is presented".
