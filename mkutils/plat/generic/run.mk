@@ -14,6 +14,21 @@ QEMU_MEM        ?= 2G
 QEMU_SMP        ?= 1
 
 
+# Logical time (ADR-0001): mtime advances per executed instruction rather than
+# with the host's wall clock, so host load cannot leak into a measurement.
+# Smoke-tested in #13 on the pinned QEMU 7.2.1: ~1.5x slower, and the enclave
+# workload's logical duration moves 0.2% under full host load versus 83%
+# without it.
+#
+# YOU CANNOT LOG IN INTERACTIVELY WITH THIS ON. sleep=off lets virtual time
+# race ahead of real time whenever the guest idles at a prompt, so login(1)'s
+# 60-second timeout expires in about a second of wall clock. That is correct
+# behaviour, not a bug: measurement runs must drive the guest
+# non-interactively. For a hands-on boot use `make run-interactive`.
+QEMU_ICOUNT     ?= shift=6,sleep=off
+# Deferred, so `run-interactive` can clear QEMU_ICOUNT per-target.
+QEMU_ICOUNT_FLAG = $(if $(QEMU_ICOUNT),-icount $(QEMU_ICOUNT))
+
 QEMU_FLAGS := -m $(QEMU_MEM) -smp $(QEMU_SMP) -nographic \
                 -machine virt,rom=$(BUILDROOT_BUILDDIR)/images/bootrom.bin \
                 -bios $(BUILDROOT_BUILDDIR)/images/fw_jump.elf \
@@ -31,7 +46,12 @@ endif
 
 run:
 	$(call log,info,Starting QEMU)
-	$(BUILDROOT_BUILDDIR)/host/bin/qemu-system-riscv$(KEYSTONE_BITS) $(QEMU_FLAGS)
+	$(BUILDROOT_BUILDDIR)/host/bin/qemu-system-riscv$(KEYSTONE_BITS) \
+                $(QEMU_FLAGS) $(QEMU_ICOUNT_FLAG)
+
+# Wall-clock time, so the console stays usable. Never measure from this target.
+run-interactive: QEMU_ICOUNT :=
+run-interactive: run
 
 debug-connect:
 	$(call log,info,Connecting to QEMU)

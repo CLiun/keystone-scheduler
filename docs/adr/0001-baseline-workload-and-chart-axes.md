@@ -30,10 +30,19 @@ which is exactly the thesis question, and the baseline needs zero Keystone modif
   Resumption (host→enclave) counts are also collected as a consistency check (must match
   yields ±1 per activation) but only yields are reported.
 - **Time base:** logical time via QEMU `-icount shift=6,sleep=off`, making `mtime` a
-  deterministic function of executed instructions — reproducible run-to-run, dimensionless
+  function of executed instructions rather than of the host's wall clock, dimensionless
   by construction. (Stock `run.mk` passes no `-icount`, so wall-clock TCG would let the
-  *host machine's* load leak into guest timing.) Subject to a smoke test on the pinned
-  QEMU 7.2.1 before the harness builds on it.
+  *host machine's* load leak into guest timing.) Smoke-tested on the pinned QEMU 7.2.1 —
+  see [the measurement record](../measurements/icount-smoke-test.md). The decision stands,
+  with two corrections to this bullet's original wording:
+  - Not *bit-exactly* reproducible run-to-run. `-icount` fixes the virtual clock, not the
+    instruction stream; asynchronous host events still land at varying points, and only
+    QEMU's record/replay mode makes execution reproducible. Measured noise floor is
+    **~0.2%**, against **83%** inflation from host load with no `-icount` at all. Metrics
+    must therefore be intervals within one run, never absolute mtime compared across runs.
+  - Measurement runs cannot use the console interactively: virtual time races ahead while
+    the guest idles, so `login(1)` times out before a password can be typed. The harness
+    drives the guest from an init script.
 - **Instrumentation:** enclave tasks self-report — job release/completion stamps into a
   preallocated in-enclave buffer, dumped through the existing edge-call path at teardown;
   misses computed offline. The host never grades its own behaviour (it is the adversary);

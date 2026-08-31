@@ -1,0 +1,34 @@
+#!/bin/sh
+# Unattended icount smoke workload (issue #13).
+#
+# Runs at the end of boot and powers the machine off, so the measurement never
+# depends on host-timed console input. That is not a convenience: under
+# `-icount shift=6,sleep=off` virtual time races ahead of real time while the
+# guest idles, so login(1) times out before a password can be typed. Every
+# measurement run must drive the guest this way.
+[ "$1" = start ] || exit 0
+
+mark() { echo "===MARK $1 uptime=$(cut -d' ' -f1 /proc/uptime)"; }
+
+echo "===BENCH BEGIN"
+mark boot
+
+modprobe keystone-driver
+mark driver
+
+/root/mtimeprobe 2000000
+mark probe1
+/root/mtimeprobe 2000000
+mark probe2
+
+/usr/share/keystone/examples/hello.ke
+mark hello
+
+/usr/share/keystone/examples/tests.ke
+mark tests
+
+/root/mtimeprobe 2000000
+mark probe3
+
+echo "===BENCH END"
+poweroff -f
