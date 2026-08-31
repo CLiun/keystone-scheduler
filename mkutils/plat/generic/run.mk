@@ -7,7 +7,11 @@ QEMU_DBG_PORT   ?= $(shell echo $$(( $(KEYSTONE_PORT) + 1)) )
 QEMU_DEBUG      := -gdb tcp::$(QEMU_DBG_PORT) -S
 
 QEMU_MEM        ?= 2G
-QEMU_SMP        ?= 4
+# Single hart by default: every scheduling experiment must run QEMU_SMP=1, and
+# the upstream default of 4 silently flattens results by letting host load run
+# on another hart (see the map's standing constraints). Override explicitly
+# for non-measurement boots if ever needed.
+QEMU_SMP        ?= 1
 
 
 QEMU_FLAGS := -m $(QEMU_MEM) -smp $(QEMU_SMP) -nographic \
