@@ -18,9 +18,19 @@ How Γ's tasks are assigned to enclaves: m single-task enclaves in the baseline,
 multi-task enclave under the hierarchical design.
 
 **Logical tick**:
-The dimensionless time unit of all experiments: `mtime` under QEMU icount, a
+The dimensionless time unit of the *workload*: task periods and hyperperiods are stated
+in logical ticks. One tick is a fixed number of `mtime` units under QEMU icount (the
+exact scale is a harness parameter, not part of the definition), so it is a
 deterministic function of executed instructions. Never µs or ms.
-_Avoid_: cycle, wall-clock time
+_Avoid_: cycle, wall-clock time, tick (unqualified — see Fixed tick)
+
+**Fixed tick (Eyrie)**:
+Stock Eyrie's periodic preemption timer: re-armed on every enclave entry, it forces one
+world switch per interval of enclave execution. Its nominal interval is a runtime
+constant; the *effective* interval is whatever the shared timer and host resumption
+latency stretch it to, and is not reliably periodic. This is the "tick" in all overhead
+discussion, unrelated in role to the logical tick.
+_Avoid_: tick (unqualified)
 
 **World switch**:
 One enclave→host yield (`sbi_stop_enclave`). The unit of scheduling overhead, counted
